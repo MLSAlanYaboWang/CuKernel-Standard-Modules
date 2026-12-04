@@ -31,6 +31,8 @@ boundary, not a sandbox.
 
 - `hello` — bootstrap probe: logs, publishes `cu.hello`, exercises the CuKM
   loader, init/start/stop lifecycle, capability table, and service registry.
+- `memory` — owns the 64 MiB kernel heap and publishes `cu.memory`; the core
+  keeps only a boot heap for module loading.
 
 The remaining standard modules are migrated in B1 onward.  A module must not
 be added to the release bundle until its `module.json`, service header, tests,
