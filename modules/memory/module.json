@@ -1,0 +1,9 @@
+{
+  "name": "cu.memory",
+  "version": "0.1.0",
+  "slot": 1,
+  "required": true,
+  "arch": ["amd64"],
+  "capabilities": ["memory", "log"],
+  "sources": ["memory.cpp"]
+}
