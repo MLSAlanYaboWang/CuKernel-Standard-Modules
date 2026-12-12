@@ -23,6 +23,31 @@ SLOT_BASE = 0xFFFFFFFFD0000000
 SLOT_SIZE = 8 * 1024 * 1024
 MAX_SLOTS = 32
 
+AARCH64_FLAGS = [
+    "--target=aarch64-unknown-none-elf",
+    "-std=c++20",
+    "-O2",
+    "-ffreestanding",
+    "-nostdinc++",
+    "-fno-exceptions",
+    "-fno-rtti",
+    "-fno-threadsafe-statics",
+    "-fno-use-cxa-atexit",
+    "-fno-stack-protector",
+    "-fno-pic",
+    "-fno-pie",
+    "-fno-builtin",
+    "-fno-asynchronous-unwind-tables",
+    "-fno-unwind-tables",
+    "-mgeneral-regs-only",
+    "-mno-outline-atomics",
+    "-Wall",
+    "-Wextra",
+    "-Wpedantic",
+    "-Werror",
+]
+
+
 AMD64_FLAGS = [
     "--target=x86_64-unknown-none-elf",
     "-std=c++20",
@@ -87,6 +112,36 @@ def load_modules(arch: str) -> list[dict]:
     return modules
 
 
+def validate_modules(modules: list[dict], check_dependencies: bool) -> None:
+    """Reject duplicate slots and dependency edges that point forward."""
+    slots: dict[int, str] = {}
+    names: dict[str, int] = {}
+    for manifest in modules:
+        name = manifest["name"]
+        slot = int(manifest.get("slot", 0))
+        if slot < 0 or slot >= MAX_SLOTS:
+            raise SystemExit(f"{name}: slot {slot} outside 0..{MAX_SLOTS - 1}")
+        if slot in slots:
+            raise SystemExit(
+                f"{name}: duplicate slot {slot} (already used by {slots[slot]})"
+            )
+        slots[slot] = name
+        names[name] = slot
+    if not check_dependencies:
+        return
+    for manifest in modules:
+        name = manifest["name"]
+        slot = int(manifest.get("slot", 0))
+        for dependency in manifest.get("dependencies", []):
+            if dependency not in names:
+                raise SystemExit(f"{name}: missing dependency {dependency}")
+            if names[dependency] >= slot:
+                raise SystemExit(
+                    f"{name}: dependency {dependency} (slot "
+                    f"{names[dependency]}) must precede slot {slot}"
+                )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build CuKernel standard modules")
     parser.add_argument("--kernel", type=Path, default=ROOT.parent / "CuKernel")
@@ -102,8 +157,7 @@ def main() -> int:
     sdk = (args.sdk or kernel / "sdk").resolve()
     cutool = (args.cutool or kernel / "tools" / "cutool" / "cutool.py").resolve()
     out = args.out.resolve()
-    if args.arch != "amd64":
-        raise SystemExit("CuKM linker profile is currently amd64-only")
+
     if not (sdk / "include" / "cu" / "abi.h").exists():
         raise SystemExit(f"SDK not found: {sdk}")
     if not cutool.exists():
@@ -112,12 +166,20 @@ def main() -> int:
     cxx = find_tool("CXX", "clang++", [Path(r"F:\LLVM\bin\clang++.exe")])
     ld = find_tool("LD", "ld.lld", [Path(r"F:\LLVM\bin\ld.lld.exe")])
 
+    flags = AMD64_FLAGS if args.arch == "amd64" else AARCH64_FLAGS
+    linker_script = sdk / "ld" / ("module.ld" if args.arch == "amd64"
+                                  else "module-aarch64.ld")
+    link_machine = "elf_x86_64" if args.arch == "amd64" else "aarch64elf"
     modules = load_modules(args.arch)
     if args.module:
         wanted = set(args.module)
         modules = [m for m in modules if m["name"] in wanted]
     if not modules:
         raise SystemExit("no modules selected")
+    modules.sort(key=lambda manifest: int(manifest.get("slot", 0)))
+    validate_modules(modules, check_dependencies=not args.module)
+
+    include_flags = ["-I", str(sdk / "include"), "-I", str(ROOT / "include")]
 
     obj_root = out / "obj"
     modules_out = out / "modules"
@@ -129,8 +191,6 @@ def main() -> int:
         name = manifest["name"]
         version = manifest.get("version", "0.0.0")
         slot = int(manifest.get("slot", 0))
-        if slot < 0 or slot >= MAX_SLOTS:
-            raise SystemExit(f"{name}: slot {slot} outside 0..{MAX_SLOTS - 1}")
         slot_base = SLOT_BASE + slot * SLOT_SIZE
         module_dir = manifest["_directory"]
         module_obj = obj_root / name
@@ -140,17 +200,17 @@ def main() -> int:
         for source_name in manifest.get("sources", []):
             source = module_dir / source_name
             target = module_obj / (source.stem + ".o")
-            run([str(cxx), *AMD64_FLAGS, "-I", str(sdk / "include"),
+            run([str(cxx), *flags, *include_flags,
                  "-c", str(source), "-o", str(target)])
             objects.append(target)
 
         lib_obj = module_obj / "cu_lib.o"
-        run([str(cxx), *AMD64_FLAGS, "-I", str(sdk / "include"),
+        run([str(cxx), *flags, *include_flags,
              "-c", str(lib_source), "-o", str(lib_obj)])
         objects.append(lib_obj)
 
         elf = modules_out / (name + ".elf")
-        run([str(ld), "-m", "elf_x86_64", "-T", str(sdk / "ld" / "module.ld"),
+        run([str(ld), "-m", link_machine, "-T", str(linker_script),
              f"--defsym=__slot_base=0x{slot_base:x}", "--build-id=none",
              "-nostdlib", "-static", "-z", "max-page-size=0x1000",
              "-o", str(elf), *[str(o) for o in objects]])

@@ -1,0 +1,18 @@
+{
+  "name": "cu.thread",
+  "version": "1.1.0",
+  "slot": 4,
+  "required": true,
+  "arch": [
+    "amd64",
+    "aarch64"
+  ],
+  "capabilities": [
+    "thread",
+    "time"
+  ],
+  "dependencies": [],
+  "sources": [
+    "thread.cpp"
+  ]
+}
