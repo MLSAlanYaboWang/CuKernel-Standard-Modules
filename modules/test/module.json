@@ -1,0 +1,20 @@
+{
+  "name": "cu.test",
+  "version": "1.1.0",
+  "slot": 18,
+  "required": true,
+  "arch": [
+    "amd64",
+    "aarch64"
+  ],
+  "capabilities": [
+    "test",
+    "log"
+  ],
+  "dependencies": [
+    "cu.log"
+  ],
+  "sources": [
+    "test.cpp"
+  ]
+}

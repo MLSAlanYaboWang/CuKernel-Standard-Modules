@@ -1,9 +1,19 @@
 {
   "name": "cu.hello",
   "version": "0.1.0",
-  "slot": 0,
-  "required": true,
-  "arch": ["amd64"],
-  "capabilities": ["log"],
-  "sources": ["hello.cpp"]
+  "slot": 19,
+  "required": false,
+  "arch": [
+    "amd64",
+    "aarch64"
+  ],
+  "capabilities": [
+    "log"
+  ],
+  "dependencies": [
+    "cu.log"
+  ],
+  "sources": [
+    "hello.cpp"
+  ]
 }

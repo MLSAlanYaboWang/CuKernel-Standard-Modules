@@ -1,0 +1,18 @@
+{
+  "name": "cu.process",
+  "version": "1.1.0",
+  "slot": 9,
+  "required": true,
+  "arch": [
+    "amd64",
+    "aarch64"
+  ],
+  "capabilities": [
+    "process",
+    "loader"
+  ],
+  "dependencies": [],
+  "sources": [
+    "process.cpp"
+  ]
+}
