@@ -44,11 +44,27 @@ const char* thread_name(CuU32 index)
 CuI32 thread_create(const char* name, void (*entry)(void* argument),
                     void* argument, CuU32* id)
 {
-    (void)name;
-    (void)entry;
-    (void)argument;
-    (void)id;
-    return CU_ERR_UNSUPPORTED;
+    CuU32 kernel_id = 0;
+    CuU32 registry_id = 0;
+    if (name == 0 || entry == 0 || id == 0) {
+        return CU_ERR_INVALID;
+    }
+    if (g_api == 0 || !CU_API_HAS(g_api, thread_create) ||
+        g_api->thread_create == 0) {
+        return CU_ERR_UNSUPPORTED;
+    }
+    if (thread_register_self(name, &registry_id) != CU_OK) {
+        return CU_ERR_NOMEM;
+    }
+    const CuI32 status = g_api->thread_create(name, entry, argument,
+                                              &kernel_id);
+    if (status != CU_OK) {
+        --g_count;
+        return status;
+    }
+    g_ids[g_count - 1] = kernel_id;
+    *id = kernel_id;
+    return CU_OK;
 }
 
 CuI32 thread_spawn(const char* name, void (*entry)(void* argument),
@@ -59,25 +75,49 @@ CuI32 thread_spawn(const char* name, void (*entry)(void* argument),
 
 void thread_yield(void)
 {
+    if (g_api != 0 && CU_API_HAS(g_api, thread_yield) &&
+        g_api->thread_yield != 0) {
+        g_api->thread_yield();
+    }
 }
 
 void thread_sleep(CuU32 milliseconds)
 {
-    CuU64 target = 0;
-    CuU64 start = 0;
+    if (g_api != 0 && CU_API_HAS(g_api, thread_sleep) &&
+        g_api->thread_sleep != 0) {
+        g_api->thread_sleep(milliseconds);
+        return;
+    }
     if (milliseconds == 0 || g_api == 0 || g_api->ticks == 0) {
         return;
     }
-    target = ((CuU64)milliseconds * CU_TIME_FREQUENCY_HZ + 999ull) / 1000ull;
-    start = g_api->ticks();
+    const CuU64 target =
+        ((CuU64)milliseconds * CU_TIME_FREQUENCY_HZ + 999ull) / 1000ull;
+    const CuU64 start = g_api->ticks();
     while (g_api->ticks() - start < target) {
     }
 }
 
 CuI32 thread_exit(CuU32 code)
 {
-    (void)code;
-    return CU_ERR_UNSUPPORTED;
+    if (g_api == 0 || !CU_API_HAS(g_api, thread_exit) ||
+        g_api->thread_exit == 0) {
+        return CU_ERR_UNSUPPORTED;
+    }
+    g_api->thread_exit(code);
+    return CU_OK;
+}
+
+volatile CuU32 g_probe_ran = 0;
+
+void probe_entry(void* argument)
+{
+    (void)argument;
+    g_probe_ran = 1;
+    if (g_api != 0 && CU_API_HAS(g_api, thread_exit) &&
+        g_api->thread_exit != 0) {
+        g_api->thread_exit(0);
+    }
 }
 
 CuI32 thread_self_test(void)
@@ -93,8 +133,29 @@ CuI32 thread_self_test(void)
     if (thread_count() == 0 || thread_name(g_count - 1) == 0) {
         return CU_ERR_STATE;
     }
-    if (thread_create("unsupported", 0, 0, 0) != CU_ERR_UNSUPPORTED) {
-        return CU_ERR_STATE;
+    if (g_api != 0 && CU_API_HAS(g_api, thread_create) &&
+        g_api->thread_create != 0) {
+        CuU32 kernel_id = 0;
+        const CuU32 registry_before = g_count;
+        if (thread_register_self("cu.thread.probe", &id) != CU_OK) {
+            return CU_ERR_STATE;
+        }
+        if (g_api->thread_create("cu.thread.probe", probe_entry, 0,
+                                 &kernel_id) != CU_OK) {
+            --g_count;
+            return CU_ERR_STATE;
+        }
+        g_ids[g_count - 1] = kernel_id;
+        if (g_count != registry_before + 1) {
+            return CU_ERR_STATE;
+        }
+        for (CuU32 spin = 0; spin < 1000 && g_probe_ran == 0; ++spin) {
+            g_api->thread_yield();
+            g_api->thread_sleep(1);
+        }
+        if (g_probe_ran == 0) {
+            return CU_ERR_STATE;
+        }
     }
     return CU_OK;
 }

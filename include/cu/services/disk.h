@@ -16,9 +16,8 @@ typedef struct CuDiskInfo {
 } CuDiskInfo;
 
 /*
- * cu.disk v1.  Count is zero and info() reports CU_ERR_INVALID in Beta 1.1:
- * the core has not published a block-device RPC yet.  read() and write()
- * return CU_ERR_UNSUPPORTED; the capability-gated backend lands in 1.2.
+ * cu.disk v1.  count()/info() enumerate the core block devices; read() and
+ * write() forward LBA requests through the capability-gated kernel API.
  */
 typedef struct CuDiskVtable {
     CuU32 struct_size;

@@ -10,11 +10,10 @@
 /*
  * cu.thread v1.
  *
- * Beta 1.1 has no kernel thread-create RPC.  register_self(), count() and
- * name() maintain a bookkeeping registry so a module can record named
- * execution contexts.  create() and spawn() return CU_ERR_UNSUPPORTED until
- * the scheduler RPC lands.  yield() is a cooperative no-op, sleep() waits on
- * the platform tick counter, and exit() returns CU_ERR_UNSUPPORTED.
+ * create()/spawn() start a kernel thread that runs entry(argument); yield()
+ * is a cooperative scheduling point, sleep() blocks on the platform timer,
+ * and exit() terminates the current thread.  register_self(), count() and
+ * name() keep the named-context registry.
  */
 typedef struct CuThreadVtable {
     CuU32 struct_size;

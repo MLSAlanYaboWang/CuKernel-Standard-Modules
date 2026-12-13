@@ -11,47 +11,74 @@ CuModuleSelf* g_self = 0;
 
 CuU32 disk_count(void)
 {
-    return 0;
+    if (g_api == 0 || !CU_API_HAS(g_api, disk_count) ||
+        g_api->disk_count == 0) {
+        return 0;
+    }
+    return g_api->disk_count();
 }
 
 CuI32 disk_info(CuU32 index, CuDiskInfo* output)
 {
-    (void)index;
-    (void)output;
-    return CU_ERR_INVALID;
+    if (output == 0) {
+        return CU_ERR_INVALID;
+    }
+    if (g_api == 0 || !CU_API_HAS(g_api, disk_info) ||
+        g_api->disk_info == 0) {
+        return CU_ERR_UNSUPPORTED;
+    }
+    output->index = index;
+    output->sector_size = 0;
+    output->sector_count = 0;
+    output->flags = 0;
+    output->name[0] = '\0';
+    return g_api->disk_info(index, output->name, CU_DISK_NAME_BYTES,
+                            &output->sector_count, &output->sector_size,
+                            &output->flags);
 }
 
 CuI32 disk_read(CuU32 disk, CuU64 lba, void* buffer, CuU32 sectors)
 {
-    (void)disk;
-    (void)lba;
-    (void)buffer;
-    (void)sectors;
-    return CU_ERR_UNSUPPORTED;
+    if (buffer == 0 && sectors != 0) {
+        return CU_ERR_INVALID;
+    }
+    if (g_api == 0 || !CU_API_HAS(g_api, disk_read) ||
+        g_api->disk_read == 0) {
+        return CU_ERR_UNSUPPORTED;
+    }
+    return g_api->disk_read(disk, lba, buffer, sectors);
 }
 
 CuI32 disk_write(CuU32 disk, CuU64 lba, const void* buffer, CuU32 sectors)
 {
-    (void)disk;
-    (void)lba;
-    (void)buffer;
-    (void)sectors;
-    return CU_ERR_UNSUPPORTED;
+    if (buffer == 0 && sectors != 0) {
+        return CU_ERR_INVALID;
+    }
+    if (g_api == 0 || !CU_API_HAS(g_api, disk_write) ||
+        g_api->disk_write == 0) {
+        return CU_ERR_UNSUPPORTED;
+    }
+    return g_api->disk_write(disk, lba, buffer, sectors);
 }
 
 CuI32 disk_self_test(void)
 {
     CuDiskInfo info;
-    if (disk_count() != 0) {
+    CuU8 sector[512];
+    const CuU32 count = disk_count();
+    if (disk_info(count, &info) != CU_ERR_INVALID) {
         return CU_ERR_STATE;
     }
-    if (disk_info(0, &info) != CU_ERR_INVALID) {
+    if (count == 0) {
+        return CU_OK;
+    }
+    if (disk_info(0, &info) != CU_OK) {
         return CU_ERR_STATE;
     }
-    if (disk_read(0, 0, 0, 0) != CU_ERR_UNSUPPORTED) {
+    if (info.name[0] == '\0' || info.sector_size == 0) {
         return CU_ERR_STATE;
     }
-    if (disk_write(0, 0, 0, 0) != CU_ERR_UNSUPPORTED) {
+    if (disk_read(0, 0, sector, 1) != CU_OK) {
         return CU_ERR_STATE;
     }
     return CU_OK;
@@ -96,7 +123,7 @@ CuI32 disk_start(void)
         return status;
     }
     if (g_api->log != 0) {
-        g_api->log(CU_LOG_INFO, "cu.disk: proxy online (backend in 1.2)");
+        g_api->log(CU_LOG_INFO, "cu.disk: block device backend online");
     }
     (void)cu_test_register(g_api, "cu.disk", disk_self_test);
     return CU_OK;

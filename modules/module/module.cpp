@@ -75,14 +75,26 @@ CuI32 module_list(char* buffer, CuU32 capacity, CuU32* written)
 
 CuI32 module_load(const char* path)
 {
-    (void)path;
-    return CU_ERR_UNSUPPORTED;
+    if (path == 0 || path[0] == '\0') {
+        return CU_ERR_INVALID;
+    }
+    if (g_api == 0 || !CU_API_HAS(g_api, module_load) ||
+        g_api->module_load == 0) {
+        return CU_ERR_UNSUPPORTED;
+    }
+    return g_api->module_load(path);
 }
 
 CuI32 module_unload(const char* name)
 {
-    (void)name;
-    return CU_ERR_UNSUPPORTED;
+    if (name == 0 || name[0] == '\0') {
+        return CU_ERR_INVALID;
+    }
+    if (g_api == 0 || !CU_API_HAS(g_api, module_unload) ||
+        g_api->module_unload == 0) {
+        return CU_ERR_UNSUPPORTED;
+    }
+    return g_api->module_unload(name);
 }
 
 CuI32 module_self_test(void)
@@ -96,8 +108,7 @@ CuI32 module_self_test(void)
     if (module_service_count() == 0 || module_service_name(0) == 0) {
         return CU_ERR_STATE;
     }
-    if (module_load("cu.module.selftest") != CU_ERR_UNSUPPORTED ||
-        module_unload("cu.module.selftest") != CU_ERR_UNSUPPORTED) {
+    if (module_load(0) != CU_ERR_INVALID || module_unload(0) != CU_ERR_INVALID) {
         return CU_ERR_STATE;
     }
     return CU_OK;

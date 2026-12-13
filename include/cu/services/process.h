@@ -8,9 +8,9 @@
 #define CU_PROCESS_NAME_BYTES 32u
 
 /*
- * cu.process v1.  Beta 1.1 has no scheduler or process-control RPC, so
- * spawn(), wait() and exit_status() return CU_ERR_UNSUPPORTED.  The process
- * slot registry (register_process/count/name) is functional bookkeeping.
+ * cu.process v1.  spawn() loads a CuEx/PoEx image and runs it in a kernel
+ * thread with its own user address space; wait() blocks until it exits and
+ * exit_status() polls the recorded code.  The registry records every launch.
  */
 typedef struct CuProcessVtable {
     CuU32 struct_size;

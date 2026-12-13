@@ -108,18 +108,49 @@ CuI32 device_init(const CuKernelApi* api, CuModuleSelf* self)
     return CU_OK;
 }
 
+void discover_kernel_devices(void)
+{
+    CuU32 count = 0;
+    if (g_api == 0 || !CU_API_HAS(g_api, device_count) ||
+        g_api->device_count == 0) {
+        return;
+    }
+    count = g_api->device_count();
+    for (CuU32 index = 0; index < count && g_count < CU_DEVICE_MAX;
+         ++index) {
+        CuDeviceInfo info;
+        CuU32 kind = 0;
+        CuU64 size = 0;
+        CuU32 flags = 0;
+        info.id = index;
+        info.bus = 0;
+        info.vendor = 0;
+        info.device = 0;
+        info.name[0] = '\0';
+        if (g_api->device_info == 0 ||
+            g_api->device_info(index, info.name, CU_DEVICE_NAME_BYTES,
+                                &kind, &size, &flags) != CU_OK) {
+            continue;
+        }
+        info.class_code = kind;
+        info.flags = flags;
+        (void)register_device_internal(&info);
+    }
+}
+
 CuI32 device_start(void)
 {
     CuI32 status = CU_ERR_INVALID;
     if (g_api == 0 || g_api->service_publish == 0) {
         return CU_ERR_INVALID;
     }
+    discover_kernel_devices();
     status = g_api->service_publish(&g_service);
     if (status != CU_OK) {
         return status;
     }
     if (g_api->log != 0) {
-        g_api->log(CU_LOG_INFO, "cu.device: ready (empty table)");
+        g_api->log(CU_LOG_INFO, "cu.device: enumerated kernel devices");
     }
     (void)cu_test_register(g_api, "cu.device", device_self_test);
     return CU_OK;

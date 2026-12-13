@@ -39,7 +39,15 @@ static inline CuI32 cu_test_register(const CuKernelApi* api, const char* name,
     const CuTestVtable* vtable = 0;
     CuI32 status = CU_ERR_UNSUPPORTED;
 
-    if (api == 0 || api->service_lookup == 0) {
+    if (api == 0) {
+        return CU_ERR_UNSUPPORTED;
+    }
+    /* Beta 1.2 cores keep the registry so modules loaded before cu.test can
+       still publish their self-tests. */
+    if (CU_API_HAS(api, test_register) && api->test_register != 0) {
+        return api->test_register(name, function);
+    }
+    if (api->service_lookup == 0) {
         return CU_ERR_UNSUPPORTED;
     }
     service.name = CU_TEST_SERVICE_NAME;

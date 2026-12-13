@@ -2,13 +2,22 @@
 #include "cu/memory.h"
 #include "cu/module.h"
 #include "cu/service.h"
+#include "cu/services/test.h"
 
 namespace {
 
 const CuKernelApi* g_api = nullptr;
 CuModuleSelf* g_self = nullptr;
 
+// The AMD64 boot heap lives in kernel BSS, so the module can take the region
+// directly above the higher-half map.  AArch64 keeps an in-kernel heap at
+// 0xFFFFFFFFC0400000 until CuMemory binds; the module uses a separate
+// 64 MiB window so the two heaps never overlap.
+#if defined(__aarch64__)
+constexpr CuU64 HEAP_VIRTUAL_BASE = 0xFFFFFFFFC8000000ull;
+#else
 constexpr CuU64 HEAP_VIRTUAL_BASE = 0xFFFFFFFFC0400000ull;
+#endif
 constexpr CuUsize HEAP_CAPACITY = 64ull * 1024ull * 1024ull;
 constexpr CuUsize HEAP_ALIGNMENT = 16;
 constexpr CuUsize GROWTH_BYTES = 64ull * 1024ull;
@@ -265,6 +274,32 @@ CuI32 heap_statistics(CuHeapStatistics* out)
     return CU_OK;
 }
 
+CuI32 memory_self_test(void)
+{
+    CuHeapStatistics before;
+    CuHeapStatistics after;
+    if (heap_statistics(&before) != CU_OK) {
+        return CU_ERR_STATE;
+    }
+    void* first = heap_alloc(64, 16);
+    void* second = heap_alloc(4096, 16);
+    if (first == 0 || second == 0 || first == second) {
+        return CU_ERR_STATE;
+    }
+    if (heap_statistics(&after) != CU_OK || after.mapped_bytes == 0 ||
+        after.allocated_blocks < before.allocated_blocks + 2) {
+        return CU_ERR_STATE;
+    }
+    heap_free(first);
+    heap_free(second);
+    if (heap_statistics(&after) != CU_OK ||
+        after.allocated_blocks != before.allocated_blocks ||
+        after.used_bytes != before.used_bytes) {
+        return CU_ERR_STATE;
+    }
+    return CU_OK;
+}
+
 const CuMemoryVtable g_vtable = {
     sizeof(CuMemoryVtable),
     heap_alloc,
@@ -309,7 +344,11 @@ CuI32 memory_start(void)
     if (g_api == nullptr || g_api->service_publish == nullptr) {
         return CU_ERR_INVALID;
     }
-    return g_api->service_publish(&g_service);
+    const CuI32 status = g_api->service_publish(&g_service);
+    if (status == CU_OK) {
+        (void)cu_test_register(g_api, "cu.memory", memory_self_test);
+    }
+    return status;
 }
 
 void memory_stop(void)

@@ -10,15 +10,13 @@
 /*
  * cu.fs v1.
  *
- * read() and write() are whole-file operations over the Beta 1.1 kernel
- * fs_read/fs_write API.  read() requires the whole file to fit in capacity
- * and reports the file size through size.  write() uses CU_FS_WRITE_TRUNCATE
- * (0) or CU_FS_WRITE_APPEND (1).
+ * read() and write() are whole-file operations over the kernel fs_read/
+ * fs_write API.  write() uses CU_FS_WRITE_TRUNCATE (0) or
+ * CU_FS_WRITE_APPEND (1).
  *
- * open()/close() would create a streaming handle, which the 1.1 core cannot
- * represent; they return CU_ERR_UNSUPPORTED.  list(), mkdir() and remove()
- * also return CU_ERR_UNSUPPORTED until the filesystem RPC exposes directory
- * mutation and enumeration.
+ * open() validates or creates a file and returns a browser handle; close()
+ * releases it.  list(), mkdir() and remove() forward to the core filesystem
+ * front end, which supports both FAT32 and CuFS.
  */
 typedef struct CuFsVtable {
     CuU32 struct_size;

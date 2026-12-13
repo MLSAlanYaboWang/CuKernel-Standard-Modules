@@ -65,6 +65,13 @@ CuI32 test_run_all(CuU32* passed, CuU32* failed)
     CuU32 fail_count = 0;
     const CuU32 limit = g_count;
 
+    /* Run the core registry first.  Modules loaded before cu.test publish
+       their self-tests there, so this is the release-wide set. */
+    if (g_api != 0 && CU_API_HAS(g_api, test_run_all) &&
+        g_api->test_run_all != 0) {
+        (void)g_api->test_run_all(&pass_count, &fail_count);
+    }
+
     for (CuU32 index = 0; index < limit; ++index) {
         char message[96];
         CuU32 position = 0;

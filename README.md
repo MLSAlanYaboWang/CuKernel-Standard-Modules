@@ -1,6 +1,7 @@
 # CuKernel Standard Modules
 
-The Beta 1.1.0 standard bundle contains twenty runtime-loaded CuKM images:
+The Beta 1.1.0 standard bundle contains twenty runtime-loaded CuKM images on
+both AMD64 and AArch64:
 the nineteen required services in slots 0..18 plus the optional `cu.hello`
 probe in slot 19.  Each `modules/<name>/module.json` declares its fixed slot,
 dependencies, capabilities, architecture support, and sources; each module
@@ -20,28 +21,27 @@ only after checking `api->struct_size`.
 | 1 | cu.memory | functional: owns the kernel heap |
 | 2 | cu.console | functional: write/put/columns/rows forwarding |
 | 3 | cu.time | functional: ticks/frequency/milliseconds/delay |
-| 4 | cu.thread | registry functional; create/spawn/exit unsupported |
+| 4 | cu.thread | functional: kernel thread create/spawn/yield/sleep/exit |
 | 5 | cu.device | table functional (starts empty); weak registration hook |
-| 6 | cu.disk | proxy only: count 0, read/write unsupported until 1.2 |
-| 7 | cu.fs | whole-file read/write functional; streaming handles/list/mkdir/remove unsupported |
-| 8 | cu.net | functional bounded loopback queue; address 0 |
-| 9 | cu.process | registry functional; spawn/wait/exit_status unsupported |
-| 10 | cu.loader | validate/inspect functional (4 KiB image limit); run unsupported |
+| 6 | cu.disk | functional: enumerate, read and write block devices |
+| 7 | cu.fs | functional: whole-file and handle open/close, list, mkdir, remove |
+| 8 | cu.net | functional: loopback, UDP connections, ICMP echo, configure |
+| 9 | cu.process | functional: spawn CuEx/PoEx, wait, exit status, kill |
+| 10 | cu.loader | functional: validate, inspect and run images up to 8 MiB |
 | 11 | cu.setting | functional: get/set/flush over `/system/settings.cfg` |
 | 12 | cu.power | functional: reboot/halt/shutdown forwarding |
 | 13 | cu.monitor | functional: calls/errors/uptime counters and snapshot |
 | 14 | cu.locker | functional: atomic test-and-set spin lock |
-| 15 | cu.snapshot | provider registry functional; own no-op provider offered to core |
+| 15 | cu.snapshot | provider registry functional; core registry shared with the kernel |
 | 16 | cu.bridge | functional cu/posix/nt translation registry seeded from syscall.h |
 | 17 | cu.module | functional: module/service count and name forwarding |
 | 18 | cu.test | functional: registration and run-all with pass/fail logging |
 | 19 | cu.hello | optional probe; publishes `cu.hello` |
 
-Every module registers one self-test with `cu.test` from `start()` when the
-test service is already published.  Under the Beta 1.1 sequential loader that
-is true for modules loaded after slot 18 (currently `cu.hello`); earlier
-modules keep their self-test in `start()` and register automatically once a
-loader initializes all modules before starting them.
+Every module registers one self-test in `start()`.  The Beta 1.1 core keeps
+the registry itself, so modules loaded before `cu.test` still publish their
+self-tests; `ModuleTests` runs all nineteen release tests plus the optional
+`cu.hello` probe.
 
 ## Build
 

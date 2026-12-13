@@ -23,10 +23,10 @@ typedef struct CuLoaderImageInfo {
 } CuLoaderImageInfo;
 
 /*
- * cu.loader v1.  validate() reads a whole file into a 4 KiB module buffer
- * through api->fs_read, so it only accepts images that fit.  It reports the
- * bytes read, the first four bytes, and the detected CuEx/PoEx format.
- * run() returns CU_ERR_UNSUPPORTED until the kernel exposes an execute RPC.
+ * cu.loader v1.  validate()/inspect() stat the file, read it through the
+ * module heap (up to 8 MiB), and report the size, first four bytes and the
+ * detected CuEx/PoEx format.  run() spawns the image through cu.process and
+ * returns its exit status.
  */
 typedef struct CuLoaderVtable {
     CuU32 struct_size;

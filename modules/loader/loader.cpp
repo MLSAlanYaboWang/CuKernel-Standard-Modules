@@ -21,26 +21,52 @@ CuI32 loader_validate(const char* path, CuLoaderImageInfo* output)
 {
     CuU64 size = 0;
     CuU32 magic = 0;
+    CuU32 type = 0;
     CuI32 status = CU_ERR_IO;
+    CuU8* buffer = 0;
     if (path == 0 || output == 0) {
         return CU_ERR_INVALID;
     }
     output->size = 0;
     output->magic = 0;
     output->format = CU_LOADER_FORMAT_UNKNOWN;
-    if (g_api == 0 || !CU_API_HAS(g_api, fs_read) || g_api->fs_read == 0) {
+    if (g_api == 0 || !CU_API_HAS(g_api, fs_stat) ||
+        g_api->fs_stat == 0 || !CU_API_HAS(g_api, fs_read) ||
+        g_api->fs_read == 0) {
         return CU_ERR_UNSUPPORTED;
     }
-    status = g_api->fs_read(path, g_buffer, CU_LOADER_BUFFER_BYTES, &size);
+    status = g_api->fs_stat(path, &size, &type);
     if (status != CU_OK) {
         return status;
     }
-    output->size = size;
-    if (size < 4) {
+    if (type != 1 || size < 4) {
         return CU_ERR_FORMAT;
     }
-    magic = read_magic(g_buffer);
+    if (size > 8ull * 1024ull * 1024ull) {
+        return CU_ERR_BOUNDS;
+    }
+    if (CU_API_HAS(g_api, alloc) && g_api->alloc != 0) {
+        buffer = (CuU8*)g_api->alloc(size, 16);
+    }
+    if (buffer == 0) {
+        if (size > CU_LOADER_BUFFER_BYTES) {
+            return CU_ERR_NOMEM;
+        }
+        buffer = g_buffer;
+    }
+    status = g_api->fs_read(path, buffer, size, &size);
+    if (status != CU_OK) {
+        if (buffer != g_buffer && g_api->free != 0) {
+            g_api->free(buffer);
+        }
+        return status;
+    }
+    output->size = size;
+    magic = read_magic(buffer);
     output->magic = magic;
+    if (buffer != g_buffer && g_api->free != 0) {
+        g_api->free(buffer);
+    }
     if (magic == CU_LOADER_MAGIC_CUEX) {
         output->format = CU_LOADER_FORMAT_CUEX;
         return CU_OK;
@@ -60,10 +86,24 @@ CuI32 loader_inspect(const char* path, CuLoaderImageInfo* output)
 CuI32 loader_run(const char* path, const char* const* arguments,
                  CuU32 argument_count)
 {
-    (void)path;
-    (void)arguments;
-    (void)argument_count;
-    return CU_ERR_UNSUPPORTED;
+    CuU32 id = 0;
+    CuI32 status = 0;
+    if (path == 0) {
+        return CU_ERR_INVALID;
+    }
+    if (g_api == 0 || !CU_API_HAS(g_api, process_spawn) ||
+        g_api->process_spawn == 0) {
+        return CU_ERR_UNSUPPORTED;
+    }
+    if (g_api->process_spawn(path, arguments, argument_count, &id) != CU_OK) {
+        return CU_ERR_IO;
+    }
+    if (CU_API_HAS(g_api, process_wait) && g_api->process_wait != 0) {
+        if (g_api->process_wait(id, &status) != CU_OK) {
+            return CU_ERR_IO;
+        }
+    }
+    return status;
 }
 
 CuI32 loader_self_test(void)
@@ -75,7 +115,7 @@ CuI32 loader_self_test(void)
     if (loader_validate("cu.loader.selftest", 0) != CU_ERR_INVALID) {
         return CU_ERR_STATE;
     }
-    if (loader_run("cu.loader.selftest", 0, 0) != CU_ERR_UNSUPPORTED) {
+    if (loader_run(0, 0, 0) != CU_ERR_INVALID) {
         return CU_ERR_STATE;
     }
     return CU_OK;
