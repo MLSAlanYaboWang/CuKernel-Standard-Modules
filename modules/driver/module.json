@@ -1,0 +1,20 @@
+{
+  "name": "cu.driver",
+  "version": "1.2.0",
+  "slot": 20,
+  "required": false,
+  "arch": [
+    "amd64",
+    "aarch64"
+  ],
+  "capabilities": [
+    "driver",
+    "log"
+  ],
+  "dependencies": [
+    "cu.log"
+  ],
+  "sources": [
+    "driver.cpp"
+  ]
+}

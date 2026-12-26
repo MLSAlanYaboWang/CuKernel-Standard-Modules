@@ -1,12 +1,14 @@
 # CuKernel Standard Modules
 
-The Beta 1.1.0 standard bundle contains twenty runtime-loaded CuKM images on
-both AMD64 and AArch64:
-the nineteen required services in slots 0..18 plus the optional `cu.hello`
-probe in slot 19.  Each `modules/<name>/module.json` declares its fixed slot,
-dependencies, capabilities, architecture support, and sources; each module
-publishes a versioned service through `api->service_publish`.  Shared vtable
-headers live in `include/cu/services/`.
+The Beta 1.2.0 standard bundle contains twenty-one runtime-loaded CuKM images
+on both AMD64 and AArch64: the nineteen required services in slots 0..18, the
+optional `cu.hello` probe in slot 19, and the optional `cu.driver` CuDv
+registry in slot 20.  `CuInstaller` (slot 21) is built for both architectures
+but excluded from the boot bundle; load it on demand with
+`LoadModule CuInstaller`.  Each `modules/<name>/module.json` declares its
+fixed slot, dependencies, capabilities, architecture support, and sources;
+each module publishes a versioned service through `api->service_publish`.
+Shared vtable headers live in `include/cu/services/`.
 
 Modules run in ring 0, use only the `CuKernelApi` from
 `sdk/include/cu/kernel.h`, and are built freestanding (no C++ runtime,
@@ -37,11 +39,12 @@ only after checking `api->struct_size`.
 | 17 | cu.module | functional: module/service count and name forwarding |
 | 18 | cu.test | functional: registration and run-all with pass/fail logging |
 | 19 | cu.hello | optional probe; publishes `cu.hello` |
+| 20 | cu.driver | optional CuDv registry; publishes `cu.driver` |
 
 Every module registers one self-test in `start()`.  The Beta 1.1 core keeps
 the registry itself, so modules loaded before `cu.test` still publish their
 self-tests; `ModuleTests` runs all nineteen release tests plus the optional
-`cu.hello` probe.
+`cu.hello` probe and the optional `cu.driver` registry.
 
 ## Build
 
@@ -63,6 +66,7 @@ and rejects duplicate slots or dependencies that point forward.  The output is:
 - `build/modules/<name>.cukm` — one fixed-base CuKM per module
 - `build/bundle.json` — the CuMB manifest consumed by `cutool bundle`
 
-The manifest contains 20 entries with unique slots 0..19; `cu.hello` is
-marked optional.  CuKernel embeds the resulting `module_bundle.bin` into its
-image.  Capability entries are a policy boundary, not a sandbox.
+The manifest contains 21 entries with unique slots 0..20; `cu.hello` and
+`cu.driver` are marked optional.  CuKernel embeds the resulting
+`module_bundle.bin` into its image.  Capability entries are a policy boundary,
+not a sandbox.

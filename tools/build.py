@@ -224,13 +224,14 @@ def main() -> int:
              "--kernel-abi", "1", "--entry", "cu_module_load",
              *capability_args])
 
-        entries.append({
-            "name": name,
-            "version": version,
-            "slot": slot,
-            "required": bool(manifest.get("required", True)),
-            "file": str(cukm.relative_to(out)),
-        })
+        if manifest.get("bundle", True):
+            entries.append({
+                "name": name,
+                "version": version,
+                "slot": slot,
+                "required": bool(manifest.get("required", True)),
+                "file": str(cukm.relative_to(out)),
+            })
 
     manifest_out = out / "bundle.json"
     manifest_out.write_text(
